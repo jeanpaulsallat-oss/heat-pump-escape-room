@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reverse-Engineer the Heat Pump</title>
+<meta name="claude:search" content="A classroom escape room for high school science in which pairs of students take apart a heat pump one part at a time. Each room has a short reading, a small simulation or data set, and a lock of questions about heat transfer, particle motion, phase change and energy budgets. Teacher check-in codes gate progress, and a final Engineer's Report lists each question with first-try results to copy or print. Styled as a glowing machine schematic on a winter night.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c1a2b;--panel:#13263d;--panel2:#1a3150;--ink:#eef4fa;--dim:#a9bdd2;--cold:#6cc4ff;--hot:#ff8a4c;--ok:#7be0a6;--bad:#ff7b8a;--line:#2b4566}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(34px,6vw,52px)}h2{font-size:clamp(28px,4.5vw,40px)}h3{font-size:22px}
+p{margin:0 0 .8em}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;padding:8px 18px;border-radius:10px;border:0;background:var(--hot);color:#1b0d04;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,label:focus-within{outline:3px solid var(--cold);outline-offset:2px}
+input,select{min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0a1626;color:var(--ink)}
+header{padding:16px clamp(16px,4vw,40px);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+header .t{font-family:"Barlow Condensed";font-size:24px;font-weight:700}
+header .t b{color:var(--hot)}
+.team{color:var(--dim);font-size:15px}
+.steps{display:flex;gap:6px;flex-wrap:wrap}
+.steps span{width:34px;height:8px;border-radius:4px;background:var(--line)}
+.steps span.done{background:var(--ok)}.steps span.now{background:var(--hot)}
+main{max-width:1240px;margin:0 auto;padding:24px clamp(16px,4vw,40px) 60px}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.eyebrow{color:var(--cold);font-weight:600;font-size:15px;margin-bottom:4px}
+.read p{font-size:17px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.kpi div{background:var(--panel2);border-radius:10px;padding:10px 12px}
+.kpi b{display:block;font-family:"Barlow Condensed";font-size:34px}
+.kpi small{color:var(--dim);font-size:14px}
+.c{color:var(--cold)}.h{color:var(--hot)}
+.q{border-top:1px solid var(--line);padding:16px 0}
+.q:first-of-type{border-top:0}
+.q .qt{font-weight:600;margin-bottom:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1px solid var(--line);margin:6px 0;cursor:pointer;min-height:44px}
+.opt input{min-height:auto;margin-top:5px;width:18px;height:18px;flex:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.fb{margin-top:8px;font-size:15px}
+.fb.bad{color:var(--bad)}.fb.good{color:var(--ok)}
+.q.solved{opacity:.75}
+.q.solved .qt::before{content:"✓ ";color:var(--ok)}
+.lockbar{display:flex;align-items:center;gap:14px;margin-top:10px;padding:14px;border-radius:12px;background:var(--panel2)}
+.lockbar .n{font-family:"Barlow Condensed";font-size:30px}
+.code{font-family:"Barlow Condensed";font-size:44px;letter-spacing:.06em;color:var(--ok)}
+.unlock{border:2px solid var(--ok);border-radius:14px;padding:18px;margin-top:16px;background:#0f2a26}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:center}
+th{background:var(--panel2);font-weight:600}
+.scroll{overflow-x:auto}
+canvas{width:100%;display:block;border-radius:10px;background:#081322}
+.ctrl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.ctrl label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--dim)}
+.therm{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}
+.therm div{flex:1;background:var(--panel2);border-radius:10px;padding:8px 12px}
+.therm b{font-family:"Barlow Condensed";font-size:30px}
+.bars div{display:flex;align-items:center;gap:10px;margin:6px 0}
+.bars i{display:block;height:28px;border-radius:6px}
+.bars span{font-size:15px;min-width:9em}
+.map svg{width:100%;height:auto}
+.gate{max-width:640px;margin:20px auto;text-align:center}
+.gate .icon{font-size:64px}
+.note{font-size:14px;color:var(--dim)}
+footer{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,40px) 30px;color:var(--dim);font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:20px}
+.modal.on{display:flex}
+.modal .card{max-width:420px}
+body.paper{background:#fff;color:#111}body.paper header,body.paper footer{display:none}
+.sheet{background:#fff;color:#111;max-width:760px;margin:0 auto;padding:24px;font-size:16px}
+.sheet h2,.sheet h3{color:#111}.sheet li{margin-bottom:6px}
+.sheet button.ghost{color:#111;border-color:#888}
+@media print{.noprint{display:none!important}body{background:#fff}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="t">Reverse-Engineer the <b>Heat Pump</b></div>
+  <div class="team" id="team"></div>
+  <div class="steps" id="steps" aria-label="Progress"></div>
+</header>
+<main id="app"><p>Loading the escape room…</p></main>
+<footer><span>Escape room · Energy transfer · Grade 9</span><button class="ghost" id="resetBtn" type="button">Start over</button></footer>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+  <div class="card"><h3 id="mt">Start over?</h3><p>This erases your team's progress on this device.</p><div class="row"><button id="mYes" type="button">Erase and start over</button><button class="ghost" id="mNo" type="button">Cancel</button></div></div>
+</div>
+<script>
+{
+const KEY='heatpump-escape-v1';
+const STEPS=['intro','r1','r2','c1','r3','r4','c2','r5','done'];
+const GATE={c1:5704981,c2:6174069};
+const order=(id,n)=>{let s=0;for(const ch of id)s=(s*31+ch.charCodeAt(0))>>>0;const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){s=(s*1103515245+12345)>>>0;const j=(s>>>16)%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const hash=s=>{let h=5381;for(const ch of String(s).trim())h=((h*33)^ch.charCodeAt(0))>>>0;return h%9999991};
+
+const ROOMS={
+ r1:{n:1,title:'The Rule',part:'Lab bench',code:'BALANCE',
+  read:`<p>Everything is made of particles that never stop moving. <b>Temperature</b> measures how fast they move on average. Hot water's particles move faster than cold water's.</p>
+  <p>When hot and cold water mix, fast particles bump into slow ones. Each bump passes a little energy from the faster particle to the slower one. The hot water cools, the cold water warms, and the total energy stays the same.</p>
+  <p>The bumping keeps evening things out until both reach the same temperature. Scientists call this <b>thermal equilibrium</b>. After that, energy stops flowing in either direction, on average.</p>`,
+  sim:'mix',
+  qs:[
+   {t:'num',q:'Predict first, then test: 200 g of water at 80 °C is mixed with 200 g of water at 20 °C. What is the final temperature?',a:50,tol:1,u:'°C',hint:'Equal amounts of water: the final temperature is halfway between the two. Try it in the mixing lab.'},
+   {t:'num',q:'100 g of water at 80 °C is mixed with 300 g of water at 20 °C. What is the final temperature?',a:35,tol:1,u:'°C',hint:'There is 3 times as much cold water, so the final temperature lands closer to 20 °C. Test it in the lab.'},
+   {t:'mc',q:'When the hot and cold water mix, which way does energy move?',o:['From the hot water to the cold water','From the cold water to the hot water','Both ways equally, so nothing changes','It gets used up and disappears'],a:0,hint:'Reread paragraph 2. Which water cools down?'},
+   {t:'mc',q:'A fast-moving hot water particle bumps into a slow-moving cold water particle. What happens?',o:['The fast one slows down a little and the slow one speeds up','Both particles speed up','The slow one passes its coldness to the fast one','Both particles stop moving'],a:0,hint:'Each bump passes energy from the faster particle to the slower one.'},
+   {t:'mc',q:'You hold an ice cube and your hand feels cold. What is really happening?',o:['Energy flows from your hand into the ice','Cold flows from the ice into your hand','Energy flows from the ice into your hand','No energy moves at all'],a:0,hint:'Cold is not a thing that moves. Which is hotter, your hand or the ice?'},
+   {t:'mc',q:'When does the energy transfer between the two waters stop?',o:['When both reach the same temperature','When the cold water reaches the hot water\'s starting temperature','When the hot water reaches 0 °C','When all the particles stop moving'],a:0,hint:'Look for the term thermal equilibrium in the reading.'}
+  ]},
+ r2:{n:2,title:'The Outdoor Coil',part:'Outdoor coil',code:'BOIL',
+  read:`<p>Meet the <b>refrigerant</b>, the fluid that flows in a loop through the whole heat pump. It boils at very low temperatures. In the outdoor coil it is kept at low pressure, so it boils at about −10 °C.</p>
+  <p>Outdoor air at 0 °C feels cold to you, but it is 10 degrees warmer than the refrigerant. Its particles move faster. A fan pushes this air across the coil, so energy flows from the air into the refrigerant: hot to cold, as always.</p>
+  <p>The refrigerant uses that energy to boil. The energy goes into pulling its molecules away from each other, not into speeding them up. So the refrigerant stays near −10 °C while it boils.</p>
+  <p>The air loses energy, so it leaves the fan at about −5 °C. That is the cold breeze next to an outdoor unit in winter. Rubbing alcohol evaporating on your skin works the same way.</p>`,
+  data:`<div class="kpi"><div><small>Outdoor air going in</small><b class="h">0 °C</b></div><div><small>Refrigerant in the coil</small><b class="c">−10 °C</b></div><div><small>Air blown out</small><b class="c">about −5 °C</b></div></div><p class="note">Copy these three temperatures into the Room 2 table in your Log.</p>`,
+  qs:[
+   {t:'mc',q:'Inside the outdoor coil, which is hotter?',o:['The outdoor air at 0 °C','The refrigerant at −10 °C','They are the same temperature'],a:0,hint:'Compare the two numbers. Which is higher?'},
+   {t:'mc',q:'So in the outdoor coil, energy flows…',o:['from the outdoor air into the refrigerant','from the refrigerant into the outdoor air','nowhere, because 0 °C air has no thermal energy'],a:0,hint:'Energy always flows from hotter to colder. 0 °C air still has moving particles.'},
+   {t:'mc',q:'Why does the fan blow out air that is colder than the air going in?',o:['The air lost energy to the colder refrigerant','The refrigerant adds cold to the air','The fan cools air by moving it fast','The heat pump is broken'],a:0,hint:'Think about which way energy moved in the coil.'},
+   {t:'mc',q:'While the refrigerant boils, where does most of the energy it absorbs go?',o:['Into pulling its molecules apart against their attractions','Into making its molecules move much faster','It gets destroyed','It turns into electricity'],a:0,hint:'Paragraph 3: its temperature stays near −10 °C while it boils.'},
+   {t:'mc',q:'Rubbing alcohol feels cold as it evaporates on your arm. How does that match the outdoor coil?',o:['Your skin loses energy to the evaporating alcohol, just as the air loses energy to the boiling refrigerant','The alcohol adds cold to your skin, just as the refrigerant adds cold to the air','The alcohol is colder because it is a liquid','They do not match at all'],a:0,hint:'In both cases, something evaporates and takes energy from what touches it.'},
+   {t:'mc',q:'True or false: in the outdoor coil, the heat pump makes energy flow from cold to hot.',o:['False','True'],a:0,hint:'The refrigerant (−10 °C) is colder than the air (0 °C). Which way does energy go?'}
+  ]},
+ r3:{n:3,title:'The Compressor',part:'Compressor',code:'SQUEEZE',
+  read:`<p>The refrigerant leaves the outdoor coil as a gas at about −10 °C. That is far too cold to heat a 20 °C room, because energy only flows from hot to cold. Something has to make it hotter than the room.</p>
+  <p>That is the <b>compressor</b>'s job. An electric motor drives a piston into the gas. Molecules that hit a piston moving toward them bounce off faster, like a tennis ball off a swinging racket. Faster molecules mean a higher temperature.</p>
+  <p>The gas leaves the compressor squeezed close together, at high pressure, and at about 50 °C. The energy that sped up the molecules came from the electricity running the motor. That energy is called <b>work</b>. A bike pump warms up for the same reason.</p>`,
+  sim:'piston',
+  qs:[
+   {t:'mc',q:'Compare the gas molecules before and after the compressor.',o:['Before: spread out and slower. After: closer together and faster.','Before: closer together and faster. After: spread out and slower.','Before and after: the same spacing and speed','Before: spread out and faster. After: closer together and slower.'],a:0,hint:'Run the compressor and watch the spacing and the arrows.'},
+   {t:'mc',q:'Why do the molecules speed up in the compressor?',o:['They bounce off a piston moving toward them and gain energy','Squeezing creates new energy from nothing','The molecules get bigger','They take in heat from the room'],a:0,hint:'Paragraph 2: the tennis ball and the racket.'},
+   {t:'mc',q:'Where does the energy added in the compressor come from?',o:['The electricity running the motor (work)','The outdoor air','The air in the room','Nowhere; it appears'],a:0,hint:'What powers the motor?'},
+   {t:'mc',q:'Why must the compressor make the refrigerant hotter than 20 °C?',o:['Energy only flows from hot to cold, so it must be hotter than the room to warm it','Hot gas is easier to pump','So the refrigerant can melt','To make the refrigerant lighter'],a:0,hint:'Think back to the rule from Room 1.'},
+   {t:'mc',q:'You pump up a bike tire quickly and the pump gets warm. Which explanation fits this room?',o:['Pushing the handle does work on the air, speeding up its molecules','Hot air from outside sneaks into the pump','The tire sends heat back into the pump','Rubber always makes heat'],a:0,hint:'You are the motor. The handle is the piston.'},
+   {t:'num',q:'The gas goes into the compressor at −10 °C and comes out at 50 °C. How many degrees did its temperature rise?',a:60,tol:0.5,u:'°C',hint:'Count from −10 up to 0, then from 0 up to 50.'}
+  ]},
+ r4:{n:4,title:'The Indoor Coil',part:'Indoor coil',code:'RELEASE',
+  read:`<p>The hot gas now flows through the indoor coil. A fan blows 20 °C room air across it. The refrigerant is about 50 °C, so energy flows from the refrigerant into the room air: hot to cold again.</p>
+  <p>As the refrigerant loses energy, it <b>condenses</b> from a gas back into a liquid. Its molecules pull back together and release the energy they took in when they boiled outside.</p>
+  <p>Now count the energy for one hour of heating. Energy in equals energy out. Engineers rate a heat pump by its <b>coefficient of performance</b>: COP = heat delivered ÷ electrical work. This one: 3 ÷ 1 = 3. An electric space heater turns 1 kWh into exactly 1 kWh of heat, so its COP is 1.</p>`,
+  data:`<h3>Energy budget for one hour</h3><div class="bars">
+  <div><span>Electrical work into the compressor</span><i style="width:22%;background:var(--hot)"></i><b>1 kWh</b></div>
+  <div><span>Energy taken from the outdoor air</span><i style="width:44%;background:var(--cold)"></i><b>2 kWh</b></div>
+  <div><span>Heat delivered indoors</span><i style="width:66%;background:linear-gradient(90deg,var(--hot) 33.3%,var(--cold) 33.3%)"></i><b>3 kWh</b></div></div>
+  <p class="note">Copy these numbers into the Room 4 energy budget in your Log.</p>`,
+  qs:[
+   {t:'mc',q:'In the indoor coil, energy flows…',o:['from the 50 °C refrigerant into the 20 °C room air','from the 20 °C room air into the 50 °C refrigerant','both ways equally'],a:0,hint:'Which is hotter, the refrigerant or the room air?'},
+   {t:'mc',q:'When the refrigerant condenses from a gas to a liquid, it…',o:['releases energy as its molecules pull back together','absorbs energy from the room','creates new energy','loses mass'],a:0,hint:'Condensing is the reverse of boiling.'},
+   {t:'num',q:'A heat pump uses 1.5 kWh of electricity and delivers 4.5 kWh of heat. What is its COP?',a:3,tol:0.05,u:'',hint:'COP = heat delivered ÷ electrical work.'},
+   {t:'num',q:'For that same heat pump, how many kWh came from the outdoor air?',a:3,tol:0.05,u:'kWh',hint:'Heat delivered = electrical work + energy from outdoor air.'},
+   {t:'num',q:'A heat pump with a COP of 2.5 uses 2 kWh of electricity. How much heat does it deliver?',a:5,tol:0.05,u:'kWh',hint:'Heat delivered = COP × electrical work.'},
+   {t:'mc',q:'A friend says, "A COP of 3 means the heat pump creates 2 kWh of free energy." What is the best response?',o:['No. The extra 2 kWh is moved in from the outdoor air, so energy in still equals energy out.','Yes. Heat pumps break the law of conservation of energy.','Yes. The compressor turns 1 kWh into 3 kWh.','No. A heat pump delivers less energy than it uses.'],a:0,hint:'Look at the energy budget: where do the other 2 kWh come from?'}
+  ]},
+ r5:{n:5,title:'The Expansion Valve',part:'Expansion valve',code:'LOOP',
+  read:`<p>The refrigerant leaves the indoor coil as a warm liquid under high pressure. Before it can collect energy outdoors again, it must get colder than the outdoor air.</p>
+  <p>The <b>expansion valve</b> is a tiny opening. As the liquid squeezes through, its pressure drops suddenly and some of it boils right away. The energy for that boiling comes from the refrigerant itself, so it cools to about −10 °C. Then it flows back to the outdoor coil and the loop starts again.</p>
+  <p>The colder it gets outside, the colder the refrigerant must be in the outdoor coil. On a −20 °C day it has to be about −30 °C. The compressor must then lift it across a bigger temperature gap to reach 50 °C, so it does more work for each kWh of heat. The table shows what happens to COP.</p>`,
+  data:`<div class="scroll"><table><thead><tr><th>Outdoor temperature (°C)</th><th>10</th><th>0</th><th>−10</th><th>−20</th></tr></thead><tbody><tr><th>COP (kWh of heat per 1 kWh of electricity)</th><td>3.8</td><td>3.0</td><td>2.4</td><td>1.8</td></tr></tbody></table></div><p class="note">Sample data for a typical air-source heat pump. Real values vary by model.</p>`,
+  qs:[
+   {t:'order',q:'Final lock: put the parts in the order the refrigerant flows, starting at the outdoor coil.',o:['Compressor','Indoor coil','Expansion valve'],a:['Compressor','Indoor coil','Expansion valve'],hint:'Outdoors it boils, then it gets squeezed hot, then it warms the room, then it cools back down.'},
+   {t:'mc',q:'Why does the refrigerant get colder in the expansion valve?',o:['Its pressure drops, some of it boils, and the energy for boiling comes from the refrigerant itself','The valve adds ice to it','Cold leaks in from outside','The valve removes its molecules'],a:0,hint:'Paragraph 2.'},
+   {t:'mc',q:'At which outdoor temperature does 1 kWh of electricity deliver the most heat?',o:['10 °C','0 °C','−10 °C','−20 °C'],a:0,hint:'Find the biggest COP in the table.'},
+   {t:'num',q:'At −20 °C outdoors, how many kWh of heat does 1 kWh of electricity deliver?',a:1.8,tol:0.05,u:'kWh',hint:'Read the COP under −20 °C.'},
+   {t:'mc',q:'Why does COP drop as it gets colder outside?',o:['The refrigerant must be lifted across a bigger temperature gap, so the compressor does more work for each kWh of heat','Cold air has zero thermal energy','The refrigerant freezes solid','The fan slows down'],a:0,hint:'Paragraph 3: −30 °C up to 50 °C is a bigger gap than −10 °C up to 50 °C.'},
+   {t:'mc',q:'Even at −20 °C, how does the heat pump compare with a space heater (COP 1)?',o:['It still delivers more heat per kWh of electricity','It delivers less heat per kWh','They deliver exactly the same heat','It stops working completely'],a:0,hint:'Compare 1.8 with 1.'}
+  ]}
+};
+
+const CONCEPTS={
+ r1:['Mixing math','Mixing math','Direction of energy flow','Particle collisions','"Cold" is not a substance','Thermal equilibrium'],
+ r2:['Comparing temperatures','Direction of energy flow','"Cold" is not a substance','Energy in a phase change','Evaporative cooling','Direction of energy flow'],
+ r3:['Particles in compression','Work speeds up molecules','Where the energy comes from (work)','Energy flows hot to cold','Work speeds up molecules','Temperature change math'],
+ r4:['Direction of energy flow','Energy in a phase change','COP math','Energy budget (conservation)','COP math','Energy budget (conservation)'],
+ r5:['Order of the cycle','Cooling in the expansion valve','Reading COP data','Reading COP data','COP and the temperature gap','Comparing COP values']};
+const blankState=()=>({step:0,names:'',solved:{},trials:[],lock:{},first:{},tries:{},started:null,finished:null});
+let S=blankState();
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)S={...blankState(),...d}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+window.claude?.hot?.snapshot?.(()=>S);
+if(window.claude?.hot?.data&&window.claude.hot.data.step!=null)S={...S,...window.claude.hot.data};
+
+const app=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let anim=null;
+const stopAnim=()=>{if(anim){cancelAnimationFrame(anim);anim=null}};
+
+function chrome(){
+  document.getElementById('team').textContent=S.names?'Alias: '+S.names:'';
+  document.getElementById('steps').innerHTML=STEPS.slice(1,-1).map((s,i)=>`<span class="${i+1<S.step?'done':i+1===S.step?'now':''}" title="${s}"></span>`).join('');
+}
+
+function machine(highlight){
+  const solvedRoom=k=>S.step>STEPS.indexOf(k);
+  const part=(k,x,y,w,h,label,hot)=>{
+    const known=solvedRoom(k), now=highlight===k;
+    const stroke=now?'#ff8a4c':known?(hot?'#ff8a4c':'#6cc4ff'):'#3a5678';
+    return `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${now?'#2a2230':'#13263d'}" stroke="${stroke}" stroke-width="${now?4:2.5}" ${now?'':''}/><text x="${x+w/2}" y="${y+h/2+6}" text-anchor="middle" fill="${known||now?'#eef4fa':'#6f8aa8'}" font-family="Barlow Condensed" font-size="22">${known||now?label:'? ? ?'}</text></g>`};
+  return `<svg viewBox="0 0 720 380" role="img" aria-label="Heat pump schematic: outdoor coil, compressor, indoor coil and expansion valve in a loop, with a wall between outdoors and indoors">
+  <rect x="0" y="0" width="360" height="380" fill="#0e2238"/><rect x="360" y="0" width="360" height="380" fill="#2a1d1c"/>
+  <text x="20" y="34" fill="#6cc4ff" font-family="Barlow Condensed" font-size="22">OUTDOORS 0 °C</text>
+  <text x="700" y="34" text-anchor="end" fill="#ff8a4c" font-family="Barlow Condensed" font-size="22">INDOORS 20 °C</text>
+  <rect x="352" y="0" width="16" height="380" fill="#4b5d73"/>
+  <path d="M110 150 V90 H190" fill="none" stroke="#6cc4ff" stroke-width="8"/>
+  <path d="M330 90 H600 V150" fill="none" stroke="#ff8a4c" stroke-width="8"/>
+  <path d="M600 250 V310 H540" fill="none" stroke="#ff8a4c" stroke-width="8" opacity=".7"/>
+  <path d="M400 310 H110 V250" fill="none" stroke="#6cc4ff" stroke-width="8"/>
+  <polygon points="180,80 190,90 180,100" fill="#6cc4ff"/><polygon points="590,140 600,160 610,140" fill="#ff8a4c"/>
+  <polygon points="552,300 540,310 552,320" fill="#ff8a4c"/><polygon points="100,260 110,240 120,260" fill="#6cc4ff"/>
+  ${part('r2',30,150,160,100,'Outdoor coil',false)}
+  ${part('r3',190,60,140,60,'Compressor',true)}
+  ${part('r4',520,150,160,100,'Indoor coil',true)}
+  ${part('r5',400,280,140,60,'Expansion valve',false)}
+  </svg>`;
+}
+
+function render(){
+  stopAnim();chrome();
+  const st=STEPS[S.step];
+  if(st==='intro')return intro();
+  if(st==='c1'||st==='c2')return gate(st);
+  if(st==='done')return done();
+  room(st);
+  window.scrollTo({top:0});
+}
+
+function intro(){
+  app.innerHTML=`<div class="grid">
+   <div><div class="eyebrow">Your mission</div><h1>A machine that pulls heat out of freezing air</h1>
+   <p>It is 0 °C outside. Inside, a house stays at a cozy 20 °C. The heat comes from a heat pump that takes energy out of the <span class="c">colder</span> outdoor air.</p>
+   <div class="kpi"><div><small>Electricity in</small><b class="h">1 kWh</b></div><div><small>Heat delivered</small><b class="h">3 kWh</b></div></div>
+   <p>That seems to break two rules: energy flows from hot to cold, and energy can't be created. Your team will open the machine one part at a time and figure out how it really works.</p>
+   <p class="note">Each room has a reading and a lock. Wrong answers lock that question for 10 seconds, so read carefully. Write every room code in your Engineer's Log.</p>
+   <form id="f" class="row"><label for="names" class="note" style="width:100%">Your engineer alias (use the one your teacher gave you, or both aliases if you're a pair)</label><input id="names" autocomplete="off" maxlength="40" placeholder="e.g. Engineer Falcon" style="flex:1" value="${esc(S.names)}" required><button>Enter Room 1</button></form>
+   <p class="note" style="margin-top:14px">Your first try on every question is recorded. At the end you'll get an Engineer's Report to hand in.</p>
+   <details style="margin-top:18px"><summary class="note" style="cursor:pointer">Teacher: check a report</summary>
+   <p class="note">Paste a student's whole report below. The check code at the bottom shows whether the report was edited after it was copied.</p>
+   <textarea id="vin" rows="6" style="width:100%;font:15px/1.4 Barlow,sans-serif;background:#0a1626;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px" aria-label="Paste a report"></textarea>
+   <div class="row" style="margin-top:8px"><button type="button" class="ghost" id="vbtn">Check it</button><span id="vout" aria-live="polite"></span></div></details></div>
+   <div class="card map">${machine('')}</div></div>`;
+  document.getElementById('f').addEventListener('submit',e=>{e.preventDefault();const v=document.getElementById('names').value.trim();if(!v)return;S.names=v;S.step=1;S.started=S.started||Date.now();save();render()});
+  document.getElementById('vbtn').addEventListener('click',()=>{
+    const t=document.getElementById('vin').value.replace(/\r/g,'').trim(),o=document.getElementById('vout');
+    const m=t.match(/\nCheck code: (\S+)\s*$/);
+    if(!m){o.textContent='No check code found. Paste the whole report, including the last line.';o.style.color='var(--bad)';return}
+    const ok=checkCode(t.slice(0,m.index))===m[1];
+    o.textContent=ok?'Matches: this report was not edited.':'Does not match: this report was changed after it was copied.';o.style.color=ok?'var(--ok)':'var(--bad)'});
+}
+
+function room(k){
+  const R=ROOMS[k];
+  app.innerHTML=`<div class="eyebrow">Room ${R.n} of 5 · ${R.part}</div><h2>${R.title}</h2>
+  <div class="grid">
+   <div><div class="card read">${R.read}</div>
+    ${R.data?`<div class="card" style="margin-top:16px">${R.data}</div>`:''}
+    ${R.sim?`<div class="card" style="margin-top:16px" id="sim"></div>`:''}
+    ${k!=='r1'?`<div class="card map" style="margin-top:16px">${machine(k)}</div>`:''}
+   </div>
+   <div class="card"><h3>The lock</h3><p class="note">Answer every question to open the door.</p><div id="qs"></div><div id="unlock"></div></div>
+  </div>`;
+  if(R.sim==='mix')mixSim();
+  if(R.sim==='piston')pistonSim();
+  drawQs(k);
+}
+
+function drawQs(k){
+  const R=ROOMS[k],box=document.getElementById('qs');
+  box.innerHTML=R.qs.map((q,i)=>{
+    const id=k+'-'+i,ok=S.solved[id];
+    let body='';
+    if(q.t==='mc')body=(q.o.length===2?[0,1]:order(id,q.o.length)).map(j=>[q.o[j],j]).map(([o,j])=>`<label class="opt"><input type="radio" name="${id}" value="${j}" ${ok&&j===q.a?'checked':''} ${ok?'disabled':''}><span>${o}</span></label>`).join('');
+    if(q.t==='num')body=`<div class="row"><input id="${id}-v" inputmode="decimal" style="width:9em" aria-label="Your answer" value="${ok?q.a:''}" ${ok?'disabled':''}><span>${q.u}</span></div>`;
+    if(q.t==='order')body=`<div class="row"><b>Outdoor coil</b>${[0,1,2].map(n=>`→<select id="${id}-s${n}" aria-label="Part ${n+2}" ${ok?'disabled':''}><option value="">choose…</option>${q.o.map(o=>`<option ${ok&&q.a[n]===o?'selected':''}>${o}</option>`).join('')}</select>`).join('')}→<b>back to outdoor coil</b></div>`;
+    return `<div class="q ${ok?'solved':''}" id="${id}"><div class="qt">${i+1}. ${q.q}</div>${body}
+     ${ok?'':`<div class="row" style="margin-top:8px"><button type="button" data-q="${i}">Check</button></div>`}<div class="fb" id="${id}-fb" aria-live="polite"></div></div>`}).join('');
+  box.querySelectorAll('button[data-q]').forEach(b=>b.addEventListener('click',()=>check(k,+b.dataset.q)));
+  R.qs.forEach((q,i)=>{const id=k+'-'+i;if(S.lock[id]&&S.lock[id]>Date.now())cooldown(k,i)});
+  const all=R.qs.every((q,i)=>S.solved[k+'-'+i]);
+  document.getElementById('unlock').innerHTML=all?`<div class="unlock"><div class="eyebrow" style="color:var(--ok)">Door unlocked</div><p>Room ${R.n} code. Write it in your Engineer's Log now:</p><div class="code">${R.code}</div>
+    <button type="button" id="next" style="margin-top:12px">${k==='r5'?'Escape':'Go to the next room'}</button></div>`:`<div class="lockbar"><span class="n">${R.qs.filter((q,i)=>S.solved[k+'-'+i]).length} / ${R.qs.length}</span><span class="note">questions solved</span></div>`;
+  if(all)document.getElementById('next').addEventListener('click',()=>{S.step++;save();render()});
+}
+
+function check(k,i){
+  const q=ROOMS[k].qs[i],id=k+'-'+i,fb=document.getElementById(id+'-fb');
+  if(S.lock[id]&&S.lock[id]>Date.now())return;
+  let right=false,blank=false;
+  if(q.t==='mc'){const c=document.querySelector(`input[name="${id}"]:checked`);if(!c)blank=true;else right=+c.value===q.a}
+  if(q.t==='num'){const raw=document.getElementById(id+'-v').value.replace(/[−–]/g,'-').replace(',','.').trim();if(!raw)blank=true;else{const v=parseFloat(raw);right=!isNaN(v)&&Math.abs(v-q.a)<=q.tol}}
+  if(q.t==='order'){const v=[0,1,2].map(n=>document.getElementById(id+'-s'+n).value);if(v.some(x=>!x))blank=true;else right=v.every((x,n)=>x===q.a[n])}
+  if(blank){fb.className='fb bad';fb.textContent='Choose or type an answer first.';return}
+  S.tries[id]=(S.tries[id]||0)+1;
+  if(!(id in S.first))S.first[id]=right;
+  if(right){S.solved[id]=true;save();drawQs(k);return}
+  S.lock[id]=Date.now()+10000;save();
+  fb.className='fb bad';fb.textContent='Not yet. Hint: '+q.hint;
+  cooldown(k,i);
+}
+
+function cooldown(k,i){
+  const id=k+'-'+i,btn=document.querySelector(`#${id} button`),fb=document.getElementById(id+'-fb');
+  if(!btn)return;
+  if(!fb.textContent){fb.className='fb bad';fb.textContent='Hint: '+ROOMS[k].qs[i].hint}
+  const tick=()=>{const left=Math.ceil((S.lock[id]-Date.now())/1000);
+    if(left>0){btn.disabled=true;btn.textContent='System cooling… '+left+'s';setTimeout(tick,250)}
+    else{btn.disabled=false;btn.textContent='Check';delete S.lock[id];save()}};
+  tick();
+}
+
+function gate(k){
+  const n=k==='c1'?1:2;
+  const task=n===1?'In one sentence, explain how energy gets from the 0 °C outdoor air into the refrigerant. Use both temperatures.':'Complete the energy budget in your Log: electrical work, energy from the outdoor air, heat delivered, and COP.';
+  app.innerHTML=`<div class="gate card"><div class="icon" aria-hidden="true">🔒</div><div class="eyebrow">Engineer check-in #${n}</div><h2>Show your teacher before you go on</h2>
+  <p>${task}</p><p>Write it in your Engineer's Log at <b>Check-in #${n}</b>. Then raise your hand. Your teacher will read it and type a code here.</p>
+  <form id="g" class="row" style="justify-content:center"><input id="gc" type="password" inputmode="numeric" autocomplete="off" aria-label="Teacher code" placeholder="Teacher code" style="width:10em"><button>Unlock</button></form>
+  <div class="fb" id="gfb" aria-live="polite"></div></div>`;
+  document.getElementById('g').addEventListener('submit',e=>{e.preventDefault();
+    if(hash(document.getElementById('gc').value)===GATE[k]){S.step++;save();render()}
+    else{const f=document.getElementById('gfb');f.className='fb bad';f.textContent='That code did not work. Ask your teacher.';document.getElementById('gc').value=''}});
+}
+
+const checkCode=t=>{let h=2166136261;for(const ch of t.replace(/\s+/g,' ').trim()){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)>>>0}return (h%1679616).toString(36).toUpperCase().padStart(4,'0')};
+const ansText=q=>q.t==='mc'?q.o[q.a]:q.t==='num'?`${q.a}${q.u?' '+q.u:''}`:'Outdoor coil → '+q.a.join(' → ');
+const fmtTime=ms=>{const m=Math.round(ms/60000);return m<1?'under a minute':m+' min'};
+function reportData(){
+  const rows=[];
+  Object.entries(ROOMS).forEach(([k,R])=>R.qs.forEach((q,i)=>{const id=k+'-'+i;rows.push({room:R.n,title:R.title,n:i+1,q:q.q,a:ansText(q),first:S.first[id]!==false,tries:S.tries[id]||1,c:CONCEPTS[k][i]})}));
+  const missed=rows.filter(r=>!r.first);
+  const concepts={};missed.forEach(r=>concepts[r.c]=(concepts[r.c]||0)+1);
+  return {rows,missed,concepts:Object.entries(concepts).sort((x,y)=>y[1]-x[1])};
+}
+function reportText(){
+  const {rows,missed,concepts}=reportData();
+  const d=new Date(S.finished||Date.now());
+  let t=`ENGINEER'S REPORT: Reverse-Engineer the Heat Pump\nAlias: ${S.names}\nFinished: ${d.toLocaleDateString()} ${d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}\nAll 5 doors open.\nRight on the first try: ${rows.length-missed.length} of ${rows.length}\n`;
+  t+=`\nMISSED ON THE FIRST TRY\n`+(missed.length?missed.map(r=>`- Room ${r.room} Q${r.n} (${r.c}), ${r.tries} ${r.tries===1?"try":"tries"}: ${r.q} Answer: ${r.a}`).join('\n'):'- None');
+  t+=`\n\nCONCEPTS TO REVIEW\n`+(concepts.length?concepts.map(([c,n])=>`- ${c} (${n})`).join('\n'):'- None');
+  t+=`\n\nALL QUESTIONS\n`+rows.map(r=>`Room ${r.room} Q${r.n} ${r.first?'[first try]':'[MISSED FIRST]'} ${r.q} Answer: ${r.a}`).join('\n');
+  return t;
+}
+function done(){
+  if(!S.finished){S.finished=Date.now();save()}
+  const {rows,missed,concepts}=reportData();
+  const txt=reportText(),full=txt+`\nCheck code: ${checkCode(txt)}`;
+  const doors=Object.values(ROOMS).map(R=>`<div style="flex:1;min-width:90px;text-align:center;background:var(--panel2);border:2px solid var(--ok);border-radius:10px;padding:10px 6px"><div style="font-size:26px" aria-hidden="true">🚪</div><b style="display:block">Room ${R.n}</b><small class="note">${R.title} · open</small></div>`).join('');
+  const byRoom=Object.entries(ROOMS).map(([k,R])=>`<h3 style="margin-top:18px">Room ${R.n}: ${R.title}</h3>`+rows.filter(r=>r.room===R.n).map(r=>`<div class="q" style="padding:10px 0"><div class="qt" style="margin-bottom:4px">${r.first?'<span style="color:var(--ok)">✓ First try</span>':'<span style="color:var(--bad)">⚑ Missed first try ('+r.tries+' tries)</span>'} · Q${r.n}</div><div>${esc(r.q)}</div><div class="note" style="color:var(--ink)"><b>Answer:</b> ${esc(r.a)}</div></div>`).join('')).join('');
+  app.innerHTML=`<div class="eyebrow">You escaped</div><h1>Engineer's Report</h1>
+   <p><b>${esc(S.names)}</b> · all 5 doors open${S.started?' · time: '+fmtTime(S.finished-S.started):''}</p>
+   <div class="row" style="gap:10px;margin:14px 0">${doors}</div>
+   <div class="grid"><div>
+    <div class="kpi"><div><small>Right on the first try</small><b class="${missed.length?'h':'c'}">${rows.length-missed.length} / ${rows.length}</b></div><div><small>Missed on the first try</small><b>${missed.length}</b></div></div>
+    <div class="card"><h3>Concepts to review</h3>${concepts.length?'<ul>'+concepts.map(([c,n])=>`<li>${esc(c)} <span class="note">(${n} missed)</span></li>`).join('')+'</ul>':'<p>None. Every question was right on the first try.</p>'}</div>
+    <div class="card" style="margin-top:16px"><h3>Hand it in</h3><p>Copy your report and paste it into the Google Classroom assignment. Keep this page open until you've pasted it.</p>
+     <div class="row"><button type="button" id="cp">Copy my report</button><span id="cpo" class="note" aria-live="polite"></span></div>
+     <textarea id="rt" readonly rows="6" style="width:100%;margin-top:10px;font:14px/1.4 Barlow,sans-serif;background:#0a1626;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px" aria-label="Your report text">${esc(full)}</textarea>
+     <p class="note">If the Copy button doesn't work, click in the box, select all, and copy.</p>
+     <button type="button" class="ghost" id="pf" style="margin-top:6px">Printer-friendly page</button></div>
+   </div><div class="card">${byRoom}</div></div>`;
+  document.getElementById('pf').addEventListener('click',()=>paper(full));
+  document.getElementById('cp').addEventListener('click',async()=>{const o=document.getElementById('cpo');
+    try{await navigator.clipboard.writeText(full);o.textContent='Copied. Now paste it into Google Classroom.'}
+    catch(e){const r=document.getElementById('rt');r.focus();r.select();o.textContent='Press Ctrl+C (or Cmd+C) to copy the selected text.'}});
+}
+
+function paper(full){
+  const {rows,missed,concepts}=reportData();
+  const code=full.match(/Check code: (\S+)$/)[1];
+  document.body.classList.add('paper');
+  app.innerHTML=`<div class="sheet">
+   <div class="row" style="justify-content:space-between"><h2 style="margin:0">Engineer's Report</h2><button type="button" id="back" class="ghost noprint">Back</button></div>
+   <p style="margin:6px 0 12px">Reverse-Engineer the Heat Pump · <b>${esc(S.names)}</b> · ${new Date(S.finished).toLocaleDateString()} · All 5 doors open</p>
+   <p><b>Right on the first try: ${rows.length-missed.length} of ${rows.length}</b></p>
+   <h3>Missed on the first try</h3>
+   ${missed.length?'<ol>'+missed.map(r=>`<li>Room ${r.room} Q${r.n} (${esc(r.c)}, ${r.tries} ${r.tries===1?"try":"tries"}): ${esc(r.q)} <b>Answer:</b> ${esc(r.a)}</li>`).join('')+'</ol>':'<p>None.</p>'}
+   <h3>Concepts to review</h3>
+   <p>${concepts.length?concepts.map(([c,n])=>esc(c)+' ('+n+')').join(' · '):'None'}</p>
+   <p style="margin-top:14px">Check code: <b>${esc(code)}</b></p>
+   <p class="noprint" style="font-size:14px;margin-top:16px">To print or save this page, press Ctrl+P (Cmd+P on a Mac) and choose your printer or "Save as PDF." You can also take a screenshot. If the page prints cut off, copy the report instead.</p></div>`;
+  document.getElementById('back').addEventListener('click',()=>{document.body.classList.remove('paper');done()});
+  window.scrollTo({top:0});
+}
+
+/* Room 1: mixing lab */
+function mixSim(){
+  const el=document.getElementById('sim');
+  const opts=(a)=>a.map(v=>`<option>${v}</option>`).join('');
+  el.innerHTML=`<h3>Mixing lab</h3><p class="note">Run at least 3 trials. Change only one setting between trials. Copy each trial into the Room 1 table in your Log.</p>
+  <div class="ctrl"><label>Hot water mass (g)<select id="hm">${opts([100,200,300,400])}</select></label><label>Hot water temp (°C)<select id="ht">${opts([50,60,70,80,90])}</select></label>
+  <label>Cold water mass (g)<select id="cm">${opts([100,200,300,400])}</select></label><label>Cold water temp (°C)<select id="ct">${opts([0,10,20,30])}</select></label></div>
+  <canvas id="cv" width="640" height="260" aria-label="Particles of hot and cold water. When mixed, their speeds even out."></canvas>
+  <div class="therm"><div><small class="note">Particles that started hot</small><br><b class="h" id="th">–</b></div><div><small class="note">Particles that started cold</small><br><b class="c" id="tc">–</b></div></div>
+  <div class="row" style="margin-top:12px"><button type="button" id="mix">Mix</button><button type="button" class="ghost" id="rs">Reset cups</button></div>
+  <p class="note">Particle speeds are exaggerated so you can see the difference. The cups are insulated: no energy leaves the system.</p>
+  <div class="scroll"><table><thead><tr><th>Trial</th><th>Hot mass (g)</th><th>Hot temp (°C)</th><th>Cold mass (g)</th><th>Cold temp (°C)</th><th>Final temp (°C)</th></tr></thead><tbody id="tl"></tbody></table></div>`;
+  ['hm','ht','cm','ct'].forEach((id,i)=>document.getElementById(id).value=[200,80,200,20][i]);
+  const cv=document.getElementById('cv'),cx=cv.getContext('2d');
+  let P=[],mixing=false,t0=0,Th=0,Tc=0,Tf=0,showH=0,showC=0;
+  const sp=T=>0.6+T/22;
+  const setup=()=>{
+    mixing=false;const hm=+hm_.value,cm=+cm_.value;Th=+ht_.value;Tc=+ct_.value;showH=Th;showC=Tc;P=[];
+    const mk=(n,x0,x1,T,hot)=>{for(let i=0;i<n;i++){const a=Math.random()*6.283;P.push({x:x0+Math.random()*(x1-x0),y:10+Math.random()*240,a,hot,s:sp(T)})}};
+    mk(hm/20,10,310,Th,true);mk(cm/20,330,630,Tc,false);upd();
+  };
+  const hm_=document.getElementById('hm'),ht_=document.getElementById('ht'),cm_=document.getElementById('cm'),ct_=document.getElementById('ct');
+  const upd=()=>{document.getElementById('th').textContent=showH.toFixed(1)+' °C';document.getElementById('tc').textContent=showC.toFixed(1)+' °C'};
+  const tl=()=>{document.getElementById('tl').innerHTML=S.trials.map((r,i)=>`<tr><td>${i+1}</td>${r.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')};
+  tl();
+  [hm_,ht_,cm_,ct_].forEach(s=>s.addEventListener('change',setup));
+  document.getElementById('rs').addEventListener('click',setup);
+  document.getElementById('mix').addEventListener('click',()=>{
+    if(mixing)return;const hm=+hm_.value,cm=+cm_.value;Tf=(hm*Th+cm*Tc)/(hm+cm);mixing=true;t0=performance.now();
+    S.trials.push([hm,Th,cm,Tc,Math.round(Tf*10)/10]);if(S.trials.length>12)S.trials.shift();save();
+  });
+  const col=T=>{const f=Math.max(0,Math.min(1,T/90));return `rgb(${Math.round(108+f*147)},${Math.round(196-f*58)},${Math.round(255-f*179)})`};
+  const frame=now=>{
+    cx.clearRect(0,0,640,260);
+    if(!mixing){cx.fillStyle='#4b5d73';cx.fillRect(316,0,8,260)}
+    let k=0;
+    if(mixing){k=Math.min(1,(now-t0)/4000);const e=1-Math.pow(1-k,2);showH=Th+(Tf-Th)*e;showC=Tc+(Tf-Tc)*e;upd();if(k>=1){document.getElementById('th').textContent=Tf.toFixed(1)+' °C (equilibrium)';document.getElementById('tc').textContent=Tf.toFixed(1)+' °C (equilibrium)';tl()}}
+    for(const p of P){
+      const T=p.hot?showH:showC;p.s=sp(T);
+      p.x+=Math.cos(p.a)*p.s*1.4;p.y+=Math.sin(p.a)*p.s*1.4;
+      const lo=mixing?6:(p.hot?6:330),hi=mixing?634:(p.hot?310:634);
+      if(p.x<lo){p.x=lo;p.a=Math.PI-p.a}if(p.x>hi){p.x=hi;p.a=Math.PI-p.a}
+      if(p.y<6){p.y=6;p.a=-p.a}if(p.y>254){p.y=254;p.a=-p.a}
+      cx.fillStyle=col(T);cx.beginPath();cx.arc(p.x,p.y,4.5,0,6.283);cx.fill();
+    }
+    anim=requestAnimationFrame(frame);
+  };
+  setup();anim=requestAnimationFrame(frame);
+}
+
+/* Room 3: piston */
+function pistonSim(){
+  const el=document.getElementById('sim');
+  el.innerHTML=`<h3>Compressor test stand</h3><canvas id="pv" width="640" height="220" aria-label="Gas molecules in a cylinder. A piston moves in, molecules bounce off it and speed up."></canvas>
+  <div class="therm"><div><small class="note">Gas temperature</small><br><b id="pt">−10 °C</b></div><div><small class="note">Pressure</small><br><b id="pp">Low</b></div></div>
+  <div class="row" style="margin-top:12px"><button type="button" id="run">Run the compressor</button><button type="button" class="ghost" id="prs">Reset</button></div>
+  <p class="note">Line length shows each molecule's speed.</p>`;
+  const cv=document.getElementById('pv'),cx=cv.getContext('2d');
+  let P=[],wall=620,run=false,v0=1.2;
+  const reset=()=>{run=false;wall=620;P=Array.from({length:40},()=>{const a=Math.random()*6.283;return{x:20+Math.random()*580,y:15+Math.random()*190,vx:Math.cos(a)*v0,vy:Math.sin(a)*v0}});show()};
+  const show=()=>{const f=(620-wall)/420;document.getElementById('pt').textContent=Math.round(-10+60*f)+' °C';document.getElementById('pt').className=f>0.5?'h':'c';document.getElementById('pp').textContent=f<0.33?'Low':f<0.8?'Rising':'High'};
+  document.getElementById('run').addEventListener('click',()=>{run=true});
+  document.getElementById('prs').addEventListener('click',reset);
+  const frame=()=>{
+    cx.clearRect(0,0,640,220);
+    const pv=run&&wall>200?1.4:0;wall-=pv;show();
+    const target=v0*Math.sqrt(1+ (620-wall)/420*1.6);
+    for(const p of P){
+      p.x+=p.vx;p.y+=p.vy;
+      if(p.x<8){p.x=8;p.vx=Math.abs(p.vx)}
+      if(p.x>wall-6){p.x=wall-6;p.vx=-Math.abs(p.vx)-pv*0.9}
+      if(p.y<8){p.y=8;p.vy=Math.abs(p.vy)}if(p.y>212){p.y=212;p.vy=-Math.abs(p.vy)}
+      const s=Math.hypot(p.vx,p.vy);if(s>target*1.3){p.vx*=0.98;p.vy*=0.98}if(s<target*0.8){p.vx*=1.01;p.vy*=1.01}
+      cx.strokeStyle='#ff8a4c';cx.lineWidth=2;cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(p.x+p.vx*7,p.y+p.vy*7);cx.stroke();
+      cx.fillStyle='#eef4fa';cx.beginPath();cx.arc(p.x,p.y,4,0,6.283);cx.fill();
+    }
+    cx.fillStyle='#6f8aa8';cx.fillRect(wall,0,640-wall,220);cx.fillStyle='#a9bdd2';cx.fillRect(wall,0,8,220);
+    anim=requestAnimationFrame(frame);
+  };
+  reset();anim=requestAnimationFrame(frame);
+}
+
+const modal=document.getElementById('modal');
+document.getElementById('resetBtn').addEventListener('click',()=>{modal.classList.add('on');document.getElementById('mNo').focus()});
+document.getElementById('mNo').addEventListener('click',()=>modal.classList.remove('on'));
+document.getElementById('mYes').addEventListener('click',()=>{S=blankState();save();modal.classList.remove('on');render()});
+
+render();
+}
+</script>
+</body>
+</html>
